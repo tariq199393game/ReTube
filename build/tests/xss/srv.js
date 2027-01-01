@@ -1,0 +1,1 @@
+require('http').createServer((q, r) => { if (q.url.startsWith('/evil.m3u')){ r.writeHead(200, {'content-type': 'audio/x-mpegurl', 'access-control-allow-origin': '*'}); r.end(require('fs').readFileSync(__dirname + '/evil.m3u')); } else { r.writeHead(404); r.end(); } }).listen(8766);

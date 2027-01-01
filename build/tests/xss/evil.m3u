@@ -1,0 +1,17 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="x" tvg-name="<img src=x onerror=&quot;window.__xss=(window.__xss||[]).concat('tvgname')&quot;>" tvg-logo="http://x/a.png&quot; onerror=&quot;window.__xss=(window.__xss||[]).concat('logo')" group-title="<img src=x onerror=&quot;window.__xss=(window.__xss||[]).concat('group')&quot;>",<img src=x onerror="window.__xss=(window.__xss||[]).concat('chname')">
+http://127.0.0.1:9/live.ts
+#EXTINF:-1 group-title="أخبار",Channel2 <img src=x onerror="window.__xss=(window.__xss||[]).concat('chname2')">
+http://127.0.0.1:9/live2.m3u8
+#EXTINF:-1 tvg-logo="http://127.0.0.1:9/p.jpg" group-title="مسلسلات <img src=x onerror=&quot;window.__xss=(window.__xss||[]).concat('sgroup')&quot;>",<img src=x onerror="window.__xss=(window.__xss||[]).concat('series')"> S01 E01
+http://127.0.0.1:9/series/s1e1.mp4
+#EXTINF:-1 tvg-logo="http://127.0.0.1:9/p.jpg" group-title="مسلسلات <img src=x onerror=&quot;window.__xss=(window.__xss||[]).concat('sgroup')&quot;>",<img src=x onerror="window.__xss=(window.__xss||[]).concat('series')"> S01 E02
+http://127.0.0.1:9/series/s1e2.mp4
+#EXTINF:-1 group-title="أفلام <img src=x onerror=&quot;window.__xss=(window.__xss||[]).concat('mgroup')&quot;>",<img src=x onerror="window.__xss=(window.__xss||[]).concat('movie')"> (2020)
+http://127.0.0.1:9/movie/m.mp4
+#EXTINF:-1 group-title="أفلام",فيلم عادي (2019)
+http://127.0.0.1:9/movie/ok.mp4
+#EXTINF:-1 tvg-logo="http://x/b.png' onerror='window.__xss=(window.__xss||[]).concat(`logoq`)" group-title="أخبار",Channel3
+http://127.0.0.1:9/live3.ts
+#EXTINF:-1 tvg-logo="javascript:window.__xss=(window.__xss||[]).concat('jslogo')" group-title="أخبار",Channel4 ');window.__xss=(window.__xss||[]).concat('quote');('
+http://127.0.0.1:9/live4.ts

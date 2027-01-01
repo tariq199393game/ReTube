@@ -13,6 +13,7 @@ by **patching the original 10.6 APK** — its page, its compiled code and its ma
 | --- | --- |
 | `base-10.6.apk` | The original ReTube 10.6 APK everything starts from. |
 | `assets/index.html` | The current app page (all patches below already applied). |
+| `assets/subs.json` | Empty on purpose: accounts are off, no password hashes are published. |
 | `index-10.6-original.html` | The page as it was in 10.6, the start of the patch chain. |
 | `native/classes.dex` | The app's code with the native patches (splash version, in-app update, download folders, VLC speed, audio language, Grabit player hooks). |
 | `native/classes2.dex` | Grabit's player (ExoPlayer in a Netflix-style frame), built by `player/build.sh`. |
@@ -43,7 +44,7 @@ to run twice). The chain that made the current page from `index-10.6-original.ht
 
 `no_accounts` → `iptv` → `web_version` → `iptv2` → `iptv3` → `appupdate` → `iptv_dl` → `iptv_speed` → `iptv_fav` →
 `fav_filter` → `fav_more` → `alang` → `fav_hold` → `fav_hold2` → `iptv_lists` → `backup2` → `iptv_cache` → `chgrid` →
-`bgrid` → `mine_mode` → `title_words` → `gplayer` → `mode_colors` → `speed`
+`bgrid` → `mine_mode` → `title_words` → `gplayer` → `mode_colors` → `speed` → `sec_fix`
 
 After any change, check the script still parses (a syntax error blanks the app):
 
@@ -55,7 +56,7 @@ python3 -c "import re;s=open('assets/index.html',encoding='utf-8').read();open('
 
 ```bash
 java -jar baksmali.jar d classes.dex -o out         # classes.dex from base-10.6.apk (smali / baksmali 2.5.2)
-for s in splash_version install_dl dl_folders vlc_speed vlc_alang gplayer_native; do python3 tools/$s.py out; done
+for s in splash_version install_dl dl_folders vlc_speed vlc_alang gplayer_native sec_native; do python3 tools/$s.py out; done
 java -jar smali.jar a out -o native/classes.dex     # gives the same code as the one here
 ```
 

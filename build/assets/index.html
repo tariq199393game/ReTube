@@ -38,6 +38,12 @@ button{cursor:pointer}
 .bottom{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
   background:#0e1117f2;backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:12}
 .navb[hidden]{display:none!important}
+#pwDlg{position:fixed;inset:0;z-index:400;background:#000b;display:grid;place-items:center;padding:20px}
+#pwDlg .pw-box{background:#17161c;border:1px solid #ffffff1f;border-radius:18px;padding:22px;width:min(420px,100%);box-shadow:0 20px 60px #000c}
+#pwDlg h3{margin:0 0 8px;font-size:18px}#pwDlg p{margin:0 0 14px;color:#fffa;font-size:14px;line-height:1.6}
+#pwDlg input{width:100%;box-sizing:border-box;margin-bottom:10px;padding:12px 14px;border-radius:12px;border:1px solid #ffffff2a;background:#0c0b10;color:#fff;font-size:16px}
+#pwDlg input:focus,#pwDlg button:focus{outline:3px solid #fff;outline-offset:2px}
+#pwDlg .pw-err{color:#ff7a8a;margin:0 0 10px}#pwDlg .pw-row{display:flex;gap:10px;margin-top:6px}#pwDlg .pw-row button{flex:1}
 body{--mode:#ff3b3b}body.m-yt{--mode:#ff3b3b}body.m-iptv{--mode:#22c55e}body.m-mine{--mode:#3b82f6}
 .mode-badge{display:inline-flex;align-items:center;gap:5px;background:var(--mode);color:#fff;font:800 12px/1 var(--font);padding:5px 9px;border-radius:999px;margin-inline-end:8px;vertical-align:middle;letter-spacing:.2px;box-shadow:0 0 0 1px #ffffff22}
 .mode-badge:empty{display:none}
@@ -935,7 +941,7 @@ body.big #acctMenu .am-card{max-width:520px}
 body.big #bBody > .row{contain-intrinsic-size:auto 24vw}
 .ep-date{color:#ffcf8a}
 </style>
-<meta name="app-version" content="12.3">
+<meta name="app-version" content="12.4">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -945,7 +951,7 @@ body.big #bBody > .row{contain-intrinsic-size:auto 24vw}
     <path class="sp-arrow" d="M50.3 21.0L30.4 19.6L43.4 39.8z" fill="#ffb04a"/></g>
     <path class="sp-play" d="M50 42v36l30-18z" fill="#faf8fc"/></svg>
   <div class="sp-word"><b>Re</b><span>Tube</span></div>
-  <div class="sp-ver">الإصدار 12.3</div>
+  <div class="sp-ver">الإصدار 12.4</div>
 </div>
 <script>try{ if (window.QtvNative && QtvNative.splashActive && QtvNative.splashActive()){ document.getElementById('splash').remove(); window.__nativeSplash = 1; } }catch(e){}</script>
 <script src="seed.js"></script>
@@ -4406,7 +4412,7 @@ $('#vlcBtn').onclick = () => { const ch = channels[current]; if (!ch) return toa
 
 
 /* ---------- subscription (subs.json in the GitHub repo; a copy is inside the app) + profiles + "المفضلة" ---------- */
-const SUBS_URL = 'https://raw.githubusercontent.com/tariq199393game/ReTube/main/subs.json';
+const SUBS_URL = '';                                   // accounts are off (NO_ACCOUNTS): the public list is no longer read
 const WEEK = 7 * 864e5, GRACE = 14 * 864e5;          // check weekly; without internet the app keeps working up to 14 days
 const hexOf = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 async function sha256hex(t){ return hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))); }
@@ -4418,7 +4424,7 @@ async function pbkdf2hex(pw, saltHex, it){
 }
 const emailId = e => sha256hex('retube|' + String(e).trim().toLowerCase());
 async function loadSubs(){                             // the online list; the copy inside the app when offline
-  try{ const j = JSON.parse(await httpText(SUBS_URL + '?t=' + Date.now())); if (j && Array.isArray(j.subs)) return {j, online: true}; }catch{}
+  if (SUBS_URL) try{ const j = JSON.parse(await httpText(SUBS_URL + '?t=' + Date.now())); if (j && Array.isArray(j.subs)) return {j, online: true}; }catch{}
   try{ const j = await fetch('subs.json', {cache: 'no-store'}).then(r => r.json()); if (j && Array.isArray(j.subs)) return {j, online: false}; }catch{}
   return {j: null, online: false};
 }
@@ -4988,7 +4994,7 @@ addEventListener('resize', () => { if (document.getElementById('tour')) tourShow
 /* ---------- backup of what the user added (survives app updates and uninstalling) ----------
    automatic: a private copy inside the app + Download/ReTube/ReTube-backup.json (Android 10+), a few seconds after every change;
    manual: save a copy anywhere / restore from a file. Login, device and cache keys are never in it. */
-const BK_SKIP = /^qtv:(?:p\d+:)?(?:(sub|subEmail|deviceId|seedExtra|seedVer|updChecked|updDismissed|appUpdInfo|refNextAsk|refLast|downloads|bkLast|bkPub|bkOffer|parsedV|dead|iptvSeen|iptvBase)$|cache:)/;
+const BK_SKIP = /^qtv:(?:p\d+:)?(?:(sub|subEmail|deviceId|seedExtra|seedVer|updChecked|updDismissed|appUpdInfo|refNextAsk|refLast|downloads|bkLast|bkPub|bkOffer|parsedV|dead|iptvSeen|iptvBase|bkKey)$|cache:)/;
 let bkT = 0;
 const bkNative = m => !!(window.QtvNative && QtvNative[m]);
 const ownCount = () => library.filter(x => !x.seed).length;
@@ -4997,10 +5003,107 @@ function bkData(){
   for (const k of Object.keys(localStorage)) if (k.startsWith('qtv:') && !BK_SKIP.test(k)) keys[k] = localStorage.getItem(k);
   return JSON.stringify({app: 'ReTube', v: 1, at: Date.now(), n: ownCount(), keys});
 }
+/* ---- backup protection ---- */
+const BK_IT = 600000;
+const b64e = buf => { const a = new Uint8Array(buf); let t = ''; for (let i = 0; i < a.length; i += 0x8000) t += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(t); };
+const b64d = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const rndHex = n => hexOf(crypto.getRandomValues(new Uint8Array(n)));
+async function bkDerive(pw, saltHex, it){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g).map(h => parseInt(h, 16)));
+  return hexOf(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt, iterations: it}, base, 256));
+}
+const bkAes = k => crypto.subtle.importKey('raw', new Uint8Array(k.match(/../g).map(h => parseInt(h, 16))), 'AES-GCM', false, ['encrypt', 'decrypt']);
+/** the IPTV passwords (and links that carry them) — what must never be written in clear outside the app */
+function bkSecrets(){
+  const out = [];
+  for (const x of sources || []){
+    if (x.pass && String(x.pass).length >= 3) out.push(String(x.pass));
+    if (x.type !== 'xtream' && x.url) out.push(String(x.url));
+    try{ const u = new URL(x.url || x.host || ''); if (u.password) out.push(u.password);
+      for (const [k, v] of u.searchParams) if (/pass|pwd|token|key|auth/i.test(k) && v.length >= 3) out.push(v); }catch{}
+  }
+  return [...new Set(out)];
+}
+/** the backup without IPTV accounts: list items / fields that contain a secret are left out */
+function bkStrip(keys){
+  const sec = bkSecrets(), has = t => sec.some(z => String(t).includes(z)), out = {};
+  for (const [k, v] of Object.entries(keys)){
+    if (/^qtv:(?:p\d+:)?(sources|active)$/.test(k)) continue;
+    if (!sec.length || !has(v)){ out[k] = v; continue; }
+    let o; try{ o = JSON.parse(v); }catch{ continue; }
+    if (Array.isArray(o)) out[k] = JSON.stringify(o.filter(x => !has(JSON.stringify(x))));
+    else if (o && typeof o === 'object'){ for (const f of Object.keys(o)) if (has(JSON.stringify(o[f]))) delete o[f]; out[k] = JSON.stringify(o); }
+  }
+  return out;
+}
+/** what may leave the app (public folder, a file the user saves): encrypted, or without IPTV accounts */
+async function bkPublic(){
+  const o = JSON.parse(bkData()), key = store.get('bkKey', null);
+  if (key && key.k && window.crypto && crypto.subtle){
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await bkAes(key.k), new TextEncoder().encode(JSON.stringify(o.keys)));
+    return JSON.stringify({app: 'ReTube', v: 2, at: o.at, n: o.n, enc: {alg: 'AES-GCM', kdf: 'PBKDF2-SHA256', it: key.it || BK_IT, salt: key.salt, iv: b64e(iv), data: b64e(data)}});
+  }
+  o.keys = bkStrip(o.keys); if (sources.length) o.noIptv = 1;
+  return JSON.stringify(o);
+}
+/** an encrypted backup → the plain one (asks for the password; up to 3 tries). null = cancelled */
+async function bkOpen(o){
+  for (let i = 0; i < 3; i++){
+    const pw = await askPass('كلمة مرور النسخة الاحتياطية', i ? 'كلمة المرور غير صحيحة — حاول مرة أخرى.' : 'هذه النسخة مشفّرة. اكتب كلمة المرور التي وضعتها لها.');
+    if (pw == null) return null;
+    try{
+      const k = await bkDerive(pw, o.enc.salt, o.enc.it || BK_IT);
+      const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(o.enc.iv)}, await bkAes(k), b64d(o.enc.data));
+      store.set('bkKey', {salt: o.enc.salt, it: o.enc.it || BK_IT, k});        // later backups keep the same password
+      return JSON.stringify({app: 'ReTube', v: 1, at: o.at, n: o.n, keys: JSON.parse(new TextDecoder().decode(plain))});
+    }catch{}
+  }
+  toast('لم يُفتح الملف: كلمة المرور غير صحيحة'); return null;
+}
+/** a small password box (works with the remote). twice: asks to repeat it. Resolves the text, or null */
+function askPass(title, msg, twice){
+  return new Promise(res => {
+    document.getElementById('pwDlg')?.remove();
+    const d = document.createElement('div'); d.id = 'pwDlg'; d.dir = 'rtl';
+    d.innerHTML = `<div class="pw-box"><h3>${esc(title)}</h3><p>${esc(msg || '')}</p>
+      <input id="pwA" type="password" dir="ltr" autocomplete="new-password" placeholder="كلمة المرور">
+      ${twice ? '<input id="pwB" type="password" dir="ltr" autocomplete="new-password" placeholder="أعد كتابتها">' : ''}
+      <p class="pw-err" id="pwErr" hidden></p>
+      <div class="pw-row"><button class="pbtn" id="pwOk">موافق</button><button class="gbtn" id="pwNo">إلغاء</button></div></div>`;
+    document.body.appendChild(d);
+    const done = v => { removeEventListener('keydown', key, true); d.remove(); res(v); };
+    const err = t => { const e = d.querySelector('#pwErr'); e.textContent = t; e.hidden = false; };
+    const ok = () => { const a = d.querySelector('#pwA').value, b = twice ? d.querySelector('#pwB').value : a;
+      if (twice && a.length < 6) return err('6 أحرف على الأقل.'); if (!a) return err('اكتب كلمة المرور.'); if (a !== b) return err('الكلمتان غير متطابقتين.'); done(a); };
+    const f = () => [...d.querySelectorAll('input,button')];
+    const key = e => {
+      if (!d.isConnected) return;
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack'){ e.preventDefault(); done(null); }
+      else if (e.key === 'Enter'){ e.preventDefault(); const a = document.activeElement; if (a && a.id === 'pwNo') done(null); else if (a && a.id === 'pwA' && twice) d.querySelector('#pwB').focus(); else ok(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); const l = f(), i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.activeElement && document.activeElement.tagName === 'BUTTON'){ e.preventDefault(); const l = f().filter(x => x.tagName === 'BUTTON'), i = l.indexOf(document.activeElement); l[(i + 1) % l.length].focus(); }
+    };
+    addEventListener('keydown', key, true);
+    d.querySelector('#pwOk').onclick = ok; d.querySelector('#pwNo').onclick = () => done(null);
+    setTimeout(() => d.querySelector('#pwA').focus(), 50);
+  });
+}
+async function bkSetPass(){
+  const pw = await askPass('كلمة مرور النسخة الاحتياطية', 'تُشفَّر بها النسخة في مجلد التنزيلات والنسخ التي تحفظها في ملف، ومعها حسابات IPTV. احفظها جيداً: بدونها لا يمكن فتح النسخة على جهاز آخر.', true);
+  if (pw == null) return;
+  toast('جارٍ التجهيز…');
+  try{ const salt = rndHex(16); store.set('bkKey', {salt, it: BK_IT, k: await bkDerive(pw, salt, BK_IT)}); }
+  catch{ return toast('هذا الجهاز لا يدعم التشفير. حدّث متصفح النظام (Android System WebView).'); }
+  await bkNow(); toast('✓ النسخة الاحتياطية مشفّرة الآن — مع حسابات IPTV'); if ($('#setPg').classList.contains('on')) openBackup();
+}
 function bkSoon(){ if (!bkNative('saveBackup')) return; try{ if (!ownCount() && !sources.length && !myList.length) return; }catch{ return; } clearTimeout(bkT); bkT = setTimeout(bkNow, 3000); }
 async function bkNow(){
   clearTimeout(bkT); bkT = 0; if (!bkNative('saveBackup')) return;
-  try{ const r = JSON.parse(await native('saveBackup', bkData()) || '{}'); localStorage.setItem('qtv:bkLast', JSON.stringify(Date.now())); localStorage.setItem('qtv:bkPub', JSON.stringify(r.pub || '')); }
+  try{ if (QtvNative.setPubBackup) QtvNative.setPubBackup(await bkPublic());
+    const r = JSON.parse(await native('saveBackup', bkData()) || '{}'); localStorage.setItem('qtv:bkLast', JSON.stringify(Date.now())); localStorage.setItem('qtv:bkPub', JSON.stringify(r.pub || '')); }
   catch(e){ console.warn('backup', e); }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && bkT) bkNow(); });
@@ -5033,13 +5136,14 @@ async function bkImport(){
       f.onchange = () => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsText(f.files[0]); }; f.click(); });
   }
   let o; try{ o = JSON.parse(text); }catch{}
+  if (o && o.enc){ const t = await bkOpen(o); if (t == null) return; text = t; }
   const n = o && o.n != null ? o.n : '؟', when = o && o.at ? new Date(o.at).toLocaleString(LANG === 'en' ? 'en' : 'ar') : '';
   if (!confirm(`استرجاع النسخة الاحتياطية (${n} عنصر${when ? ' · ' + when : ''})؟\nإضافاتك الحالية تبقى، وتُضاف إليها العناصر الموجودة في الملف، وتُستعاد قوائمك وإعداداتك منه.`)) return;
   try{ const a = bkApply(text, true); bkReload(`✓ تم الاسترجاع · أُضيف ${a} عنصر`); }
   catch(e){ toast(e.message); }
 }
 async function bkExport(){
-  const name = 'ReTube-backup-' + new Date().toISOString().slice(0, 10) + '.json', data = bkData();
+  const name = 'ReTube-backup-' + new Date().toISOString().slice(0, 10) + '.json', data = await bkPublic();
   if (bkNative('exportBackup')){
     try{ const r = await native('exportBackup', data, name); toast(r.startsWith('pub:') ? '✓ حُفظت في ' + r.slice(4) : '✓ تم حفظ النسخة الاحتياطية'); }
     catch(e){ if (e.message !== 'cancel') toast('تعذّر الحفظ: ' + e.message); }
@@ -5051,13 +5155,15 @@ async function bkExport(){
 function openBackup(){
   const last = store.get('bkLast', 0), pub = store.get('bkPub', ''), n = ownCount(), auto = bkNative('saveBackup');
   $('#setBody').innerHTML = `<button class="i-x" id="stX" aria-label="إغلاق">✕</button><h2>النسخ الاحتياطي</h2>
-    <div class="st-sec"><h3>ما يُحفظ</h3><small class="st-h">• ${n} عنصر أضفته (★) · ${myList.length} في المفضلة · ${sources.length} ${sources.length === 1 ? 'حساب' : 'حسابات'} IPTV · ${profiles().length} ${profiles().length === 1 ? 'ملف مشاهدة' : 'ملفات مشاهدة'}<br>• الإعدادات: الوضع (يوتيوب / IPTV)، المشغّل، لغة الصوت لكل مسلسل، ما شاهدته ومكان التوقف.<br>⚠ الملف يحتوي كلمات مرور حسابات IPTV — احتفظ به لنفسك.</small></div>
+    <div class="st-sec"><h3>ما يُحفظ</h3><small class="st-h">• ${n} عنصر أضفته (★) · ${myList.length} في المفضلة · ${sources.length} ${sources.length === 1 ? 'حساب' : 'حسابات'} IPTV · ${profiles().length} ${profiles().length === 1 ? 'ملف مشاهدة' : 'ملفات مشاهدة'}<br>• الإعدادات: الوضع (يوتيوب / IPTV)، المشغّل، لغة الصوت لكل مسلسل، ما شاهدته ومكان التوقف.</small></div>
+    <div class="st-sec"><h3>كلمة المرور والتشفير</h3><small class="st-h">${store.get('bkKey', null) ? '🔒 النسخة في مجلد التنزيلات والملفات التي تحفظها مشفّرة بكلمة مرورك، ومعها حسابات IPTV.' : '🔓 بدون كلمة مرور: النسخة في مجلد التنزيلات والملفات التي تحفظها لا تحتوي حسابات IPTV (حفاظاً على كلمات مرورها).' + (sources.length ? '<br><b>⚠ ضع كلمة مرور لتُحفظ حساباتك في الملف أيضاً.</b>' : '')}<br>النسخة داخل التطبيق كاملة دائماً، ولا يقرؤها غير ReTube.</small>
+      <button class="btn bk-b" id="bkPw">${store.get('bkKey', null) ? '🔑 تغيير كلمة المرور' : '🔑 ضع كلمة مرور'}</button></div>
     ${auto ? `<div class="st-sec"><h3>الحفظ التلقائي</h3><small class="st-h">يُحفظ تلقائياً بعد كل إضافة أو حذف${last ? ' · آخر حفظ ' + agoH(last) : ''}.<br>• نسخة داخل التطبيق: تبقى بعد تحديث البرنامج.${pub ? `<br>• نسخة في الجهاز: <b dir="ltr">${esc(pub)}</b> — تبقى حتى لو حُذف التطبيق.` : '<br>• لحفظ نسخة تبقى بعد حذف التطبيق استخدم «حفظ نسخة في ملف».'}</small></div>` : ''}
     <div class="st-sec"><button class="btn bk-b" id="bkExp">💾 حفظ نسخة في ملف…</button><button class="btn bk-b" id="bkImp">📂 استرجاع من ملف…</button>
-      <small class="st-h">بعد حذف التطبيق وتثبيته من جديد: سجّل الدخول، ثم القائمة ← النسخ الاحتياطي ← استرجاع من ملف، واختر <b dir="ltr">ReTube-backup.json</b> من مجلد <b dir="ltr">Download/ReTube</b> (أو الملف الذي حفظته).</small></div>`;
+      <small class="st-h">بعد حذف التطبيق وتثبيته من جديد: القائمة ← النسخ الاحتياطي ← استرجاع من ملف، واختر <b dir="ltr">ReTube-backup.json</b> من مجلد <b dir="ltr">Download/ReTube</b> (أو الملف الذي حفظته).</small></div>`;
   $('#setPg').classList.add('on');
   $('#stX').onclick = closeSettings;
-  $('#bkExp').onclick = bkExport; $('#bkImp').onclick = bkImport;
+  $('#bkExp').onclick = bkExport; $('#bkImp').onclick = bkImport; $('#bkPw').onclick = bkSetPass;
   setTimeout(() => $('#bkExp').focus(), 50);
 }
 /* at start: if this device lost what was added (WebView data cleared) but the app's own copy has it, put it back */
