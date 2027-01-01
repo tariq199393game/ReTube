@@ -43,7 +43,7 @@ to run twice). The chain that made the current page from `index-10.6-original.ht
 
 `no_accounts` → `iptv` → `web_version` → `iptv2` → `iptv3` → `appupdate` → `iptv_dl` → `iptv_speed` → `iptv_fav` →
 `fav_filter` → `fav_more` → `alang` → `fav_hold` → `fav_hold2` → `iptv_lists` → `backup2` → `iptv_cache` → `chgrid` →
-`bgrid` → `mine_mode` → `title_words` → `gplayer` → `mode_colors`
+`bgrid` → `mine_mode` → `title_words` → `gplayer` → `mode_colors` → `speed`
 
 After any change, check the script still parses (a syntax error blanks the app):
 
@@ -74,6 +74,15 @@ The page opens it through the same bridge call as VLC (`QtvNative.setPlayer('gra
 ```bash
 cd player && ./build.sh                              # → ../native/classes2.dex
 ```
+
+## Measuring speed
+
+`tests/bench/bench.mjs` runs the app's start-up under Node (happy-dom) on the real catalog: put it in a folder with
+`app.js` (the page's main script), `pre.js` (its small script), `shell.html` (the page without scripts), `seed.js`, and
+`npm i happy-dom @happy-dom/global-registrator`. Profile it with Fast Anything (`npm i -g @el4cteo/fast-anything`,
+Node 24.14+): `fast scan -- node bench.mjs`, then `fast prepare --focus app.js::<function>`, edit the copy, and
+`fast verify` (identical output + timing proof). `tests/visible.js` measures, in Chromium at CPU ×1 / ×6, when the
+content is really on screen (first tiles drawn and splash gone).
 
 ## Catalog tools
 

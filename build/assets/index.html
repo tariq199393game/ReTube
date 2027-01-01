@@ -572,7 +572,7 @@ body.vfull #stage iframe,body.vfull #stage #ytbox,body.vfull #stage video{positi
 @keyframes fbPulse{0%,100%{box-shadow:0 4px 16px #ff5c7a55}50%{box-shadow:0 0 0 7px #ff5c7a33,0 4px 22px #ffb04a88}}
 /* splash */
 #splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-  background:radial-gradient(circle at 50% 42%,#2a1f35 0%,#0b0a10 62%);transition:opacity .6s ease,transform .6s ease}
+  background:radial-gradient(circle at 50% 42%,#2a1f35 0%,#0b0a10 62%);transition:opacity .35s ease,transform .35s ease}
 #splash.out{opacity:0;transform:scale(1.06);pointer-events:none}
 .sp-mark{width:min(34vw,170px);height:auto;overflow:visible;will-change:transform,opacity;animation:spIn 1.4s cubic-bezier(.22,1,.36,1) both}
 .sp-ring{stroke-dasharray:82 100;transform:rotate(-58deg);transform-origin:60px 60px}
@@ -935,7 +935,7 @@ body.big #acctMenu .am-card{max-width:520px}
 body.big #bBody > .row{contain-intrinsic-size:auto 24vw}
 .ep-date{color:#ffcf8a}
 </style>
-<meta name="app-version" content="12.2">
+<meta name="app-version" content="12.3">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -945,7 +945,7 @@ body.big #bBody > .row{contain-intrinsic-size:auto 24vw}
     <path class="sp-arrow" d="M50.3 21.0L30.4 19.6L43.4 39.8z" fill="#ffb04a"/></g>
     <path class="sp-play" d="M50 42v36l30-18z" fill="#faf8fc"/></svg>
   <div class="sp-word"><b>Re</b><span>Tube</span></div>
-  <div class="sp-ver">الإصدار 12.2</div>
+  <div class="sp-ver">الإصدار 12.3</div>
 </div>
 <script>try{ if (window.QtvNative && QtvNative.splashActive && QtvNative.splashActive()){ document.getElementById('splash').remove(); window.__nativeSplash = 1; } }catch(e){}</script>
 <script src="seed.js"></script>
@@ -5256,13 +5256,13 @@ requestAnimationFrame(() => requestAnimationFrame(() => { try{ window.QtvNative 
   setTimeout(step, 3500);                                      // after the first screen and the splash
 })();
 { const sp = document.getElementById('splash');
-  if (sp){ const left = Math.max(400, 2200 - performance.now());   // counted from when the page began, not from when this script ran
-    setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 650); }, left); } }
+  if (sp){ const left = Math.max(120, 900 - performance.now());   // counted from when the page began, not from when this script ran
+    setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }, left); } }
 applyLang();
 try{ fixOldFolderSeries(); splitOldFilmFolders(); saveLib(); }catch(e){ console.warn(e); }
 subBoot();
 bkBoot();
-store.set('mode', appMode); syncTvNav(); setNav('series');     // both modes open on «مسلسلات»
+store.set('mode', appMode); nav = 'series'; syncTvNav(); setNav('series');     // both modes open on «مسلسلات» (nav first: syncTvNav would draw the tab once more)
 })();
 </script>
 </body>
