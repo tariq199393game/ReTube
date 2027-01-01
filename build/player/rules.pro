@@ -1,0 +1,5 @@
+-keep class app.retube.gp.GPlayerActivity { *; }
+-keep class app.retube.gp.VideoGestures { *; }
+-dontobfuscate
+-dontwarn **
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

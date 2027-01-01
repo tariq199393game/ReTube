@@ -1,0 +1,19 @@
+# never upload the signing key
+keys/
+*.jks
+*.keystore
+password.txt
+# downloaded / built by player/build.sh
+player/kotlinc/
+player/kotlinc.zip
+player/sdk/
+player/platform34.zip
+player/jars/
+player/out/
+player/r8out/
+player/all-rules.pro
+player/deps/libs/
+player/deps/.gradle/
+player/deps/build/
+assets/seed.js
+ReTube.apk

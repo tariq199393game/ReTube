@@ -1,0 +1,21 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="" group-title="أخبار",قناة الأخبار التجريبية
+http://127.0.0.1:8765/live/news.m3u8
+#EXTINF:-1 group-title="رياضة",قناة الرياضة التجريبية
+http://127.0.0.1:8765/live/sport.m3u8
+#EXTINF:-1 group-title="رياضة",قناة رياضة 2
+http://127.0.0.1:8765/live/sport2.m3u8
+#EXTINF:-1 group-title="أفلام",فيلم تجريبي من القائمة
+http://127.0.0.1:8765/movie/u/p/1.mp4
+#EXTINF:-1 group-title="مسلسلات",مسلسل التجربة S01E01
+http://127.0.0.1:8765/series/u/p/11.mkv
+#EXTINF:-1 group-title="مسلسلات",مسلسل التجربة S01E02
+http://127.0.0.1:8765/series/u/p/12.mkv
+#EXTINF:-1 group-title="أفلام كوميدية",فيلم كوميدي أول
+http://127.0.0.1:8765/movie/u/p/2.mp4
+#EXTINF:-1 group-title="أفلام كوميدية",فيلم كوميدي ثان
+http://127.0.0.1:8765/movie/u/p/3.mp4
+#EXTINF:-1 group-title="مسلسلات",مسلسل التجربة S02E01
+http://127.0.0.1:8765/series/u/p/21.mkv
+#EXTINF:-1 group-title="أخبار",قناة TS مباشرة
+http://127.0.0.1:8765/live/u/p/77.ts
