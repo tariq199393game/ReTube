@@ -44,7 +44,7 @@ to run twice). The chain that made the current page from `index-10.6-original.ht
 
 `no_accounts` → `iptv` → `web_version` → `iptv2` → `iptv3` → `appupdate` → `iptv_dl` → `iptv_speed` → `iptv_fav` →
 `fav_filter` → `fav_more` → `alang` → `fav_hold` → `fav_hold2` → `iptv_lists` → `backup2` → `iptv_cache` → `chgrid` →
-`bgrid` → `mine_mode` → `title_words` → `gplayer` → `mode_colors` → `speed` → `sec_fix`
+`bgrid` → `mine_mode` → `title_words` → `gplayer` → `mode_colors` → `speed` → `sec_fix` → `iptv_check`
 
 After any change, check the script still parses (a syntax error blanks the app):
 
