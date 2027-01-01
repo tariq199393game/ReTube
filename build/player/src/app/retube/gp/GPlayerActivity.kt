@@ -252,6 +252,9 @@ class GPlayerActivity : Activity() {
         top.addView(titles, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         liveTag = text("● مباشر", 13f, true, Color.parseColor(RED)).apply { visibility = View.GONE }
         top.addView(liveTag)
+        val topBtn = { LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = dp(4); rightMargin = dp(4) } }
+        if (Build.VERSION.SDK_INT >= 26 && !isTv) top.addView(iconButton("pip", "صورة داخل صورة") { popUp() }, topBtn())
+        top.addView(iconButton("more", "المزيد: مؤقت النوم، الانتقال إلى وقت، حجم الصورة…") { gestures.showMenu() }, topBtn())
         ctrl.addView(top, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
 
         val mid = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -282,20 +285,18 @@ class GPlayerActivity : Activity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
         epsBtn = iconButton("episodes", "الحلقات") { showEpisodes() }
         nextBtn = iconButton("next", "الحلقة التالية") { playNext() }
-        val gap = { LinearLayout.LayoutParams(dp(52), dp(52)).apply { leftMargin = dp(6); rightMargin = dp(6) } }
-        row.addView(epsBtn, gap()); row.addView(nextBtn, gap())
-        row.addView(iconButton("subs", "الصوت والترجمة") { showTracks() }, gap())
-        row.addView(iconButton(Icon("speed"), { "السرعة " + fmt(speed) }) { showSpeed() }, gap())
-        row.addView(iconButton("lock", "قفل الشاشة") { gestures.setLocked(true) }, gap())
-        if (Build.VERSION.SDK_INT >= 26 && !isTv) row.addView(iconButton("pip", "صورة داخل صورة") { popUp() }, gap())
-        row.addView(iconButton("more", "المزيد: مؤقت النوم، الانتقال إلى وقت، حجم الصورة…") { gestures.showMenu() }, gap())
-        val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row); layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        // one equal cell per control (a hidden control hides its cell, the others spread out)
+        val cell = { v: View -> row.addView(FrameLayout(this).apply { addView(v, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER)) }, LinearLayout.LayoutParams(0, dp(56), 1f)) }
+        cell(epsBtn); cell(nextBtn)
+        cell(iconButton("subs", "الصوت والترجمة") { showTracks() })
+        cell(iconButton(Icon("speed"), { "السرعة " + fmt(speed) }) { showSpeed() })
+        cell(iconButton("lock", "قفل الشاشة") { gestures.setLocked(true) })
         hint = text("", 13f, true).apply {
             alpha = 0f; gravity = Gravity.CENTER; setPadding(dp(12), dp(5), dp(12), dp(5)); textDirection = View.TEXT_DIRECTION_ANY_RTL
             background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(Color.parseColor("#CC000000")) }
         }
         bottom.addView(hint, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4) })
-        bottom.addView(scroller, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
+        bottom.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
         ctrl.addView(bottom, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
 
         // Grabit's gestures over the picture; touches that are not gestures reach the controls
@@ -328,8 +329,8 @@ class GPlayerActivity : Activity() {
         if (series.isNotBlank()){ titleView.text = series; subView.text = t; subView.visibility = View.VISIBLE }
         else { titleView.text = t; subView.visibility = View.GONE }
         val hasNext = i < eps.size - 1
-        nextBtn.visibility = if (hasNext) View.VISIBLE else View.GONE
-        epsBtn.visibility = if (eps.size > 1) View.VISIBLE else View.GONE
+        (nextBtn.parent as View).visibility = if (hasNext) View.VISIBLE else View.GONE
+        (epsBtn.parent as View).visibility = if (eps.size > 1) View.VISIBLE else View.GONE
     }
 
     private fun layoutVideo() {
