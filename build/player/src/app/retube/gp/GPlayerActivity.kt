@@ -26,6 +26,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -76,15 +77,16 @@ class GPlayerActivity : Activity() {
     private lateinit var ctrl: FrameLayout
     private lateinit var titleView: TextView
     private lateinit var subView: TextView
-    private lateinit var playBtn: TextView
+    private lateinit var playBtn: ImageView
+    private val playIcon = Icon("pause")
+    private lateinit var hint: TextView
     private lateinit var seek: SeekBar
     private lateinit var posText: TextView
     private lateinit var durText: TextView
     private lateinit var liveTag: TextView
     private lateinit var spinner: ProgressBar
-    private lateinit var nextBtn: TextView
-    private lateinit var epsBtn: TextView
-    private lateinit var speedBtn: TextView
+    private lateinit var nextBtn: View
+    private lateinit var epsBtn: View
     private lateinit var seekRow: LinearLayout
     private var panel: View? = null
     private var nextCard: View? = null
@@ -133,7 +135,7 @@ class GPlayerActivity : Activity() {
         player.setVideoSurfaceView(surface)
         player.addListener(object : Player.Listener {
             override fun onVideoSizeChanged(v: VideoSize) = layoutVideo()
-            override fun onIsPlayingChanged(p: Boolean) { playBtn.text = if (p) "❚❚" else "▶"; if (p) hideSoon() else showCtrl(false) }
+            override fun onIsPlayingChanged(p: Boolean) { playIcon.kind = if (p) "pause" else "play"; if (p) hideSoon() else showCtrl(false) }
             override fun onPlaybackStateChanged(s: Int) {
                 spinner.visibility = if (s == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 if (s == Player.STATE_ENDED){ watched.add(player.currentMediaItemIndex); finishWithResult(true) }
@@ -201,6 +203,28 @@ class GPlayerActivity : Activity() {
         setOnClickListener { go(); poke() }
     }
 
+    /** An icon button (same focus ring as the others). Its name shows in a small hint when the remote selects it,
+     *  or on a long press; screen readers read it too. */
+    private fun iconButton(icon: Icon, label: () -> String, size: Int = 48, iconSize: Int = 26, go: () -> Unit) = ImageView(this).apply {
+        setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER
+        val pad = dp((size - iconSize) / 2); setPadding(pad, pad, pad, pad)
+        isFocusable = true; isClickable = true; contentDescription = label()
+        val normal = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT) }
+        val focused = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#33FFFFFF")); setStroke(dp(2), Color.WHITE) }
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), focused); addState(intArrayOf(android.R.attr.state_pressed), focused); addState(intArrayOf(), normal)
+        }
+        setOnClickListener { go(); poke() }
+        setOnLongClickListener { showHint(label()); true }
+        setOnFocusChangeListener { _, f -> if (f && isTv) showHint(label()) }
+    }
+    private fun iconButton(kind: String, label: String, size: Int = 48, iconSize: Int = 26, go: () -> Unit) = iconButton(Icon(kind), { label }, size, iconSize, go)
+    private val hideHint = Runnable { hint.animate().alpha(0f).setDuration(200).start() }
+    private fun showHint(t: String) {
+        hint.text = t; hint.animate().cancel(); hint.alpha = 1f
+        ui.removeCallbacks(hideHint); ui.postDelayed(hideHint, 1800)
+    }
+
     private fun buildUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         stage = FrameLayout(this)
@@ -220,7 +244,7 @@ class GPlayerActivity : Activity() {
         ctrl.addView(botScrim, FrameLayout.LayoutParams(MATCH_PARENT, dp(190), Gravity.BOTTOM))
 
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(12), dp(14), dp(12), 0) }
-        top.addView(button("✕", 20f, true) { finishWithResult(false) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        top.addView(iconButton("close", "إغلاق") { finishWithResult(false) }, LinearLayout.LayoutParams(dp(48), dp(48)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, dp(8), 0) }
         titleView = text("", 18f, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; textDirection = View.TEXT_DIRECTION_ANY_RTL }
         subView = text("", 13.5f, false, Color.parseColor("#CCCCCC")).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; textDirection = View.TEXT_DIRECTION_ANY_RTL }
@@ -231,10 +255,10 @@ class GPlayerActivity : Activity() {
         ctrl.addView(top, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
 
         val mid = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        mid.addView(button("⟲\u200A10", 22f, true) { player.seekBack(); gesturesHud() }, LinearLayout.LayoutParams(dp(76), dp(76)))
-        playBtn = button("❚❚", 34f, true) { player.playWhenReady = !player.playWhenReady }
+        mid.addView(iconButton("back10", "رجوع 10 ثوانٍ", 76, 44) { player.seekBack(); gesturesHud() }, LinearLayout.LayoutParams(dp(76), dp(76)))
+        playBtn = iconButton(playIcon, { if (player.playWhenReady) "إيقاف مؤقت" else "تشغيل" }, 96, 54) { player.playWhenReady = !player.playWhenReady }
         mid.addView(playBtn, LinearLayout.LayoutParams(dp(96), dp(96)).apply { leftMargin = dp(36); rightMargin = dp(36) })
-        mid.addView(button("10\u200A⟳", 22f, true) { player.seekForward(); gesturesHud() }, LinearLayout.LayoutParams(dp(76), dp(76)))
+        mid.addView(iconButton("fwd10", "تقديم 10 ثوانٍ", 76, 44) { player.seekForward(); gesturesHud() }, LinearLayout.LayoutParams(dp(76), dp(76)))
         ctrl.addView(mid, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
 
         val bottom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(12)) }
@@ -256,17 +280,22 @@ class GPlayerActivity : Activity() {
         bottom.addView(seekRow)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        epsBtn = button("☰  الحلقات") { showEpisodes() }
-        nextBtn = button("⏭  الحلقة التالية") { playNext() }
-        speedBtn = button("⏱  السرعة 1×") { showSpeed() }
-        row.addView(epsBtn); row.addView(nextBtn)
-        row.addView(button("💬  الصوت والترجمة") { showTracks() })
-        row.addView(speedBtn)
-        row.addView(button("🔒  قفل") { gestures.setLocked(true) })
-        if (Build.VERSION.SDK_INT >= 26 && !isTv) row.addView(button("🗗  صورة داخل صورة") { popUp() })
-        row.addView(button("⋯") { gestures.showMenu() })
+        epsBtn = iconButton("episodes", "الحلقات") { showEpisodes() }
+        nextBtn = iconButton("next", "الحلقة التالية") { playNext() }
+        val gap = { LinearLayout.LayoutParams(dp(52), dp(52)).apply { leftMargin = dp(6); rightMargin = dp(6) } }
+        row.addView(epsBtn, gap()); row.addView(nextBtn, gap())
+        row.addView(iconButton("subs", "الصوت والترجمة") { showTracks() }, gap())
+        row.addView(iconButton(Icon("speed"), { "السرعة " + fmt(speed) }) { showSpeed() }, gap())
+        row.addView(iconButton("lock", "قفل الشاشة") { gestures.setLocked(true) }, gap())
+        if (Build.VERSION.SDK_INT >= 26 && !isTv) row.addView(iconButton("pip", "صورة داخل صورة") { popUp() }, gap())
+        row.addView(iconButton("more", "المزيد: مؤقت النوم، الانتقال إلى وقت، حجم الصورة…") { gestures.showMenu() }, gap())
         val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row); layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        bottom.addView(scroller, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        hint = text("", 13f, true).apply {
+            alpha = 0f; gravity = Gravity.CENTER; setPadding(dp(12), dp(5), dp(12), dp(5)); textDirection = View.TEXT_DIRECTION_ANY_RTL
+            background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(Color.parseColor("#CC000000")) }
+        }
+        bottom.addView(hint, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4) })
+        bottom.addView(scroller, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
         ctrl.addView(bottom, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
 
         // Grabit's gestures over the picture; touches that are not gestures reach the controls
@@ -424,7 +453,7 @@ class GPlayerActivity : Activity() {
 
     private fun showSpeed() {
         val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-        sheet("سرعة التشغيل", listOf("" to speeds.map { s -> Row(fmt(s) + if (s == 1f) "  (عادية)" else "", s == speed) { speed = s; player.playbackParameters = PlaybackParameters(s); speedBtn.text = "⏱  السرعة ${fmt(s)}" } }))
+        sheet("سرعة التشغيل", listOf("" to speeds.map { s -> Row(fmt(s) + if (s == 1f) "  (عادية)" else "", s == speed) { speed = s; player.playbackParameters = PlaybackParameters(s); showHint("السرعة " + fmt(s)) } }))
     }
     private fun fmt(s: Float) = if (s == s.toInt().toFloat()) "${s.toInt()}×" else "${s}×"
 

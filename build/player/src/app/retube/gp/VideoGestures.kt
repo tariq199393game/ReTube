@@ -74,8 +74,8 @@ class VideoGestures(private val act: Activity, private val ctl: Controls) : Fram
         max = 100; progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#C8F542"))
         progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#44FFFFFF"))
     }
-    private val lockBtn = TextView(act).apply {
-        text = "🔒"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); visibility = GONE
+    private val lockBtn = android.widget.ImageView(act).apply {
+        setImageDrawable(Icon("lock")); contentDescription = "فتح القفل"; visibility = GONE
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#AA101012")) }
         setPadding(dp(14), dp(14), dp(14), dp(14))
         setOnClickListener { setLocked(false) }
