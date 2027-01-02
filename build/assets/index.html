@@ -527,6 +527,8 @@ html,body{font-family:var(--font)}
 #appUpd>div{flex:1;display:flex;flex-direction:column;gap:2px}
 .upd-bar{display:block;height:6px;border-radius:6px;background:#ffffff22;margin-top:6px;overflow:hidden}.upd-bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5c7a,#ffb04a);transition:width .4s}
 .am-new{color:#1a0d12;background:linear-gradient(120deg,#ff5c7a,#ffb04a);border-radius:999px;padding:2px 9px;font-size:12px}#appUpd small{opacity:.75;font-size:12px}
+#appUpd[hidden]{display:none!important}
+#appUpd button:focus{outline:3px solid #fff;outline-offset:2px}
 body.big #appUpd{left:auto;right:4%;bottom:24px;max-width:460px}
 #fltDlg{width:min(620px,94vw)}
 .fsec h3{margin:0 0 8px;font:600 13px var(--font);color:var(--muted)}
@@ -952,7 +954,7 @@ body.big #acctMenu .am-card{max-width:520px}
 body.big #bBody > .row{contain-intrinsic-size:auto 24vw}
 .ep-date{color:#ffcf8a}
 </style>
-<meta name="app-version" content="12.9">
+<meta name="app-version" content="13.0">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -962,7 +964,7 @@ body.big #bBody > .row{contain-intrinsic-size:auto 24vw}
     <path class="sp-arrow" d="M50.3 21.0L30.4 19.6L43.4 39.8z" fill="#ffb04a"/></g>
     <path class="sp-play" d="M50 42v36l30-18z" fill="#faf8fc"/></svg>
   <div class="sp-word"><b>Re</b><span>Tube</span></div>
-  <div class="sp-ver">الإصدار 12.9</div>
+  <div class="sp-ver">الإصدار 13.0</div>
 </div>
 <script>try{ if (window.QtvNative && QtvNative.splashActive && QtvNative.splashActive()){ document.getElementById('splash').remove(); window.__nativeSplash = 1; } }catch(e){}</script>
 <script src="seed.js"></script>
@@ -1338,7 +1340,33 @@ const TABS = {
 let sources = store.get('sources', []);
 if (!store.get('iptvMigV1')){ if (sources.length === 1 && sources[0].id === DEFAULT_SRC.id){ sources = []; store.set('sources', sources); } store.set('iptvMigV1', 1); }
 var srcStat = {}, srcLoaded = false;
-let appMode = sources.length ? 'iptv' : 'yt';                  // every start: IPTV when there are accounts, otherwise YouTube
+let appMode = sources.length ? 'iptv' : 'yt';
+/* M3U lists are parsed in a background thread; the saved copy is read there from IndexedDB, starting right now */
+const m3uWorker = (() => {
+  let w = null, seq = 0; const wait = {};
+  const src = () => `${parseM3U.toString()}\n${classify.toString()}
+    const idbGet = k => new Promise(res => { try{ const r = indexedDB.open('retube', 1); r.onupgradeneeded = () => r.result.createObjectStore('iptv');
+      r.onsuccess = () => { try{ const q = r.result.transaction('iptv').objectStore('iptv').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }catch(e){ res(null); } };
+      r.onerror = () => res(null); }catch(e){ res(null); } });
+    const parse = t => { const all = parseM3U(t || ''); for (const c of all) c.key = (c.url || '').split('?')[0]; return all; };
+    onmessage = async e => { const {id, text, key} = e.data;
+      try{ if (key != null){ const c = await idbGet(key); postMessage({id, hit: !!c, at: c ? c.at : 0, len: c ? String(c.v || '').length : 0, all: c ? parse(c.v) : null}); }
+        else postMessage({id, all: parse(text)}); }
+      catch(err){ postMessage({id, err: String(err && err.message || err)}); } };`;
+  const get = () => { if (w !== null) return w; try{ w = new Worker(URL.createObjectURL(new Blob([src()], {type: 'text/javascript'})));
+      w.onmessage = e => { const r = wait[e.data.id]; delete wait[e.data.id]; if (r) e.data.err ? r.rej(new Error(e.data.err)) : r.res(e.data); };
+      w.onerror = () => { for (const k in wait){ wait[k].rej(new Error('worker')); delete wait[k]; } w = false; }; }catch{ w = false; } return w; };
+  const ask = msg => new Promise((res, rej) => { const ww = get(); if (!ww) return rej(new Error('no worker')); const id = ++seq; wait[id] = {res, rej}; ww.postMessage({id, ...msg}); });
+  return {
+    cached: key => ask({key}),                                             // {hit, at, all} from the saved copy
+    parse: text => ask({text}).then(r => r.all).catch(() => { const all = parseM3U(text); all.forEach(c => c.key = (c.url||'').split('?')[0]); return all; }),
+  };
+})();
+const m3uEarly = (() => { try{
+  const s0 = sources.find(x => x.id === store.get('active', sources[0] && sources[0].id)) || sources[0];
+  if (!s0 || s0.type !== 'm3u' || !s0.url || typeof indexedDB === 'undefined') return null;
+  const key = 'm3u:' + s0.id + ':' + s0.url; return {id: s0.id, key, p: m3uWorker.cached(key).catch(() => null)};
+}catch{ return null; } })();                  // every start: IPTV when there are accounts, otherwise YouTube
 /** bottom tabs of the current mode: IPTV = مباشر / أفلام / مسلسلات (+ برامج / مسرحيات when the accounts have some) */
 const MODE_NAME = {yt: 'يوتيوب', iptv: 'IPTV', mine: 'إضافاتي'};
 function syncTvNav(){
@@ -1352,6 +1380,7 @@ function syncTvNav(){
   else if (iptv && (nav === 'shows' || nav === 'plays') && !catalog[nav].length) setNav('tv');
 }
 function setMode(m){
+  ensureSeeds();
   if (m === 'iptv' && !sources.length){ openDlg(); return; }
   if (m === appMode){ setNav(m === 'iptv' ? 'tv' : 'series'); return; }
   if (m === 'mine'){ appMode = 'mine'; store.set('mode', 'mine'); bView = null; searching = false; syncTvNav(); setNav('series');
@@ -1371,6 +1400,7 @@ let library = store.get('library', []);
 let libVer = 0;                                             // goes up whenever the library changes: the tabs' lists are rebuilt then
 const saveLib = () => {
   libVer++;
+  if (seedsReady === false){ store.set('library', library.filter(x => !x.seed)); return; }   // catalog not built yet: keep seedState
   const own = [], seedState = {};
   for (const x of library){
     if (!x.seed){ own.push(x); continue; }
@@ -1490,9 +1520,16 @@ async function loadSource(){
     else {
       const cacheKey = 'cache:'+s.id;
       try{
-        const txt = await iptvCached('m3u:' + s.id + ':' + s.url, () => fetchSrc(s, 'url', () => s.url)); all = parseM3U(txt);
+        const mkey = 'm3u:' + s.id + ':' + s.url;
+        const early = m3uEarly && m3uEarly.key === mkey && !iptvForce ? await m3uEarly.p : null;
+        if (m3uEarly && m3uEarly.key === mkey) m3uEarly.key = '';          // only for the first load
+        let txt = '';
+        if (early && early.hit && early.all){                              // the saved copy, parsed in the background thread
+          all = early.all; if (Date.now() - early.at > IPTV_FRESH){ iptvStale = true; iptvBg(); }
+        } else { txt = await iptvCached(mkey, () => fetchSrc(s, 'url', () => s.url)); all = await m3uWorker.parse(txt); }
+        if (!all.length && !txt) throw new Error('القائمة فارغة');
         if (!all.length) throw new Error(/^\s*[\[{]/.test(txt) ? 'الرابط يعيد بيانات وليس قائمة M3U' : /<html/i.test(txt) ? 'الرابط يعيد صفحة ويب وليس قائمة M3U — تأكّد من الرابط' : 'القائمة فارغة — تأكّد من الرابط ومن أن اشتراكك فعّال');
-        if (txt.length < 4e6) store.set(cacheKey, txt);
+        if (txt && txt.length < 4e6) store.set(cacheKey, txt);
       }catch(e){
         const cached = store.get(cacheKey);
         if (cached){ all = parseM3U(cached); toast('لا يوجد اتصال — تُعرض النسخة المحفوظة من القائمة'); } else throw e;
@@ -1504,7 +1541,8 @@ async function loadSource(){
     $('#meta').textContent = 'تعذّر تحميل «'+s.name+'»: '+errAr(e.message);
     if ($('#dlg').open) renderSources();
   }
-  all.forEach(c => c.key = (c.url||'').split('?')[0]);
+  all.forEach(c => { if (!c.key) c.key = (c.url||'').split('?')[0]; });
+  if (!seedsReady) setTimeout(ensureSeeds, 300);                     // the YouTube catalog, after the first IPTV screen
   if (all.length || !srcStat[s.id] || !srcStat[s.id].err) srcStat[s.id] = {n: all.filter(c=>!c.vod).length, v: all.filter(c=>c.vod).length};
   srcLoaded = true; if ($('#dlg').open) renderSources();
   channels = all.filter(c=>!c.vod).sort((a,b)=> a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
@@ -2063,6 +2101,7 @@ document.addEventListener('click', e => {
   setTimeout(() => (document.querySelector('.bgchips .chip.on') || document.querySelector('#bBody .tile'))?.focus({preventScroll: true}), 30);
 });
 function renderBrowse0(){
+  if (appMode !== 'iptv') ensureSeeds();
   const {t, lib: libAll, prov, chs} = tabData(); if (!t) return;
   let {series: libSer, rest: lib} = libSeries(libAll);
   ({libSer, lib} = applyFlt(libSer, lib));
@@ -2927,7 +2966,21 @@ function groupShowEpisodes(items){
   }
 }
 // built-in catalog (seed.js): added on each new version; the user's deletions are remembered; dead items disappear
-(function applySeed(){
+var seedsReady = false;                               // var: saveLib can run before this line (then: old behaviour)
+/** builds the built-in catalog (29,000 items) into the library; at start, or right after the first IPTV screen */
+function ensureSeeds(){
+  if (seedsReady) return; seedsReady = true;
+  const n0 = library.length;
+  applySeed();
+  const seeds = library.filter(x => x.seed);
+  if (seedsDeferred){                                  // the start-up passes the catalog missed
+    markCompilations(seeds); for (const x of seeds) if (x.tab === 'anim') x.tab = 'series';
+    libVer++; if (appMode !== 'iptv' && nav !== 'tv' && nav !== 'dl') renderBrowse();
+  }
+  return library.length - n0;
+}
+var seedsDeferred = appMode === 'iptv';              // opening in IPTV mode: the first screen does not need it
+function applySeed(){
   const S = window.QTV_SEED; if (!S || !S.items) return;
   const removed = new Set(store.get('seedRemoved', []));
   const state = store.get('seedState', {});
@@ -2944,7 +2997,8 @@ try{ localStorage.removeItem('qtv:serCatOv'); }catch{}   // categories are fixed
   groupShowEpisodes(seeds);
   store.set('seedVer', S.ver);
   saveLib();   // also converts the old storage format to the compact one
-})();
+}
+if (!seedsDeferred) ensureSeeds(); else setTimeout(ensureSeeds, 4000);
 /** Rows that are seasons of the same show ("X · الموسم 2", "X - Season 3") become ONE show with seasons. Not in Movies (sequels). */
 function mergeSeasonGroups(){
   const tabs = new Map();
@@ -3886,6 +3940,23 @@ async function checkOnline(){
   if (appNew) showAppUpdate(info);
   return {catalog, appNew, info};
 }
+/* the remote and the update banner: where the focus was, to give it back */
+const isTvUi = () => document.body.classList.contains('big') || !!(window.QtvNative && QtvNative.isTV && (() => { try{ return QtvNative.isTV(); }catch{ return false; } })());
+let updPrevFocus = null;
+function updFocusBack(){
+  const t = updPrevFocus; updPrevFocus = null;
+  if (t && t !== document.body && t.isConnected && !t.closest('#appUpd')){ try{ t.focus({preventScroll: true}); return; }catch{} }
+  const a = [...document.querySelectorAll('.navb.on:not([hidden])')].find(x => x.offsetParent) || document.querySelector('#bBody .tile, #bBody button');
+  if (a) try{ a.focus({preventScroll: true}); }catch{}
+}
+addEventListener('keydown', e => {
+  const bar = document.getElementById('appUpd'), a = document.activeElement;
+  if (!bar || !a || !bar.contains(a)) return;
+  const bs = [...bar.querySelectorAll('button')], i = bs.indexOf(a);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); e.stopImmediatePropagation(); bs[(i + (e.key === 'ArrowLeft' ? 1 : -1) + bs.length) % bs.length].focus(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack'){ e.preventDefault(); e.stopImmediatePropagation(); updFocusBack(); }
+  else if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopImmediatePropagation(); a.click(); }
+}, true);
 function showAppUpdate(info){
   if (store.get('updDismissed', 0) === info.app || document.getElementById('appUpd')) return;
   const d = document.createElement('div'); d.id = 'appUpd'; d.dir = 'rtl';
@@ -3893,11 +3964,12 @@ function showAppUpdate(info){
     + `<button class="pbtn" data-upd="get">تحديث الآن</button><button class="gbtn" data-upd="later">لاحقاً</button>`;
   d.addEventListener('click', e => {
     const b = e.target.closest('[data-upd]'); if (!b) return;
-    if (b.dataset.upd === 'get'){ d.remove(); updateApp(info); return; }
+    if (b.dataset.upd === 'get'){ d.remove(); updFocusBack(); updateApp(info); return; }
     store.set('updDismissed', info.app);
-    d.remove();
+    d.remove(); updFocusBack();
   });
   document.body.appendChild(d);
+  if (isTvUi()) setTimeout(() => { if (!d.isConnected) return; updPrevFocus = document.activeElement; d.querySelector('[data-upd="get"]').focus({preventScroll: true}); }, 60);
 }
 const APP_VER_NAME = (document.querySelector('meta[name="app-version"]') || {}).content || '';
 const openApkLink = info => { const a = document.createElement('a'); a.href = (info && info.apk) || `https://github.com/${UPDATE_REPO}`; a.target = '_blank'; a.rel = 'noopener';
@@ -3915,14 +3987,17 @@ async function updateApp(info){
   if (!window.QtvNative || !QtvNative.dlStart || !QtvNative.dlStatus || !QtvNative.installDl) return openApkLink(info);
   updBusy = true;
   const bar = document.createElement('div'); bar.id = 'appUpd'; bar.dir = 'rtl';
-  bar.innerHTML = `<div><b>تنزيل ReTube ${esc(info.appName || '')}</b><small id="updPct">يبدأ التنزيل…</small><i class="upd-bar"><i id="updFill"></i></i></div>`;
+  bar.innerHTML = `<div><b>تنزيل ReTube ${esc(info.appName || '')}</b><small id="updPct">يبدأ التنزيل…</small><i class="upd-bar"><i id="updFill"></i></i></div><button class="gbtn" id="updHide">إخفاء</button>`;
+  const hadFocus = document.getElementById('appUpd')?.contains(document.activeElement);
   document.getElementById('appUpd')?.remove(); document.body.appendChild(bar);
-  const done = msg => { updBusy = false; bar.remove(); if (msg) toast(msg); };
+  if (hadFocus) updFocusBack();
+  bar.querySelector('#updHide').onclick = () => { const f = bar.contains(document.activeElement); bar.hidden = true; if (f) updFocusBack(); toast('يكمل التنزيل في الخلفية — ستفتح نافذة التثبيت عند انتهائه'); };
+  const done = msg => { updBusy = false; const f = bar.contains(document.activeElement); bar.remove(); if (f) updFocusBack(); if (msg) toast(msg); };
   try{
     const url = (info.apk || `https://github.com/${UPDATE_REPO}/raw/main/ReTube.apk`) + (/\?/.test(info.apk || '') ? '&' : '?') + 'v=' + (info.app || Date.now());
     const dmId = await native('dlStart', url, 'ReTube ' + (info.appName || ''), 'ReTube-' + (info.appName || info.app || 'update') + '.apk');
-    for (let i = 0; i < 900; i++){                                   // up to 15 minutes
-      await new Promise(r => setTimeout(r, 1000));
+    for (let i = 0; i < 600; i++){                                   // up to 15 minutes
+      await new Promise(r => setTimeout(r, 1500));                   // a light check every 1.5 s (the download itself is Android's)
       const r = (JSON.parse(await native('dlStatus', String(dmId))) || [])[0];
       if (!r) return done('تعذّر تنزيل التحديث — أُلغي التنزيل');
       if (r.status === 'fail') return done('تعذّر تنزيل التحديث — تحقّق من الإنترنت وحاول مجدداً');
@@ -3954,6 +4029,7 @@ function setRefUI(){
 }
 const inHours = t => { const h = Math.max(1, Math.ceil((t - Date.now()) / 3600e3)); return h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h <= 10 ? h + ' ساعات' : h + ' ساعة'; };
 async function refreshAll(o = {}){
+  ensureSeeds();
   if (refreshingAll || refreshing) return;
   hideRefAsk(); refreshingAll = true; setRefUI();
   if (UPD_BASE && window.QtvNative){                       // newer catalog on GitHub: apply it, then continue after the reload
@@ -5287,6 +5363,7 @@ async function bkBoot(){
 /* favourites page (♥ at the top): everything in "المفضلة", every tab */
 let favItems = [];
 function openFav(){
+  ensureSeeds();
   favItems = [];
   const secs = ['series', 'shows', 'movies', 'plays'].map(tab => {
     let arr;

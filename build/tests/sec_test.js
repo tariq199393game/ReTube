@@ -53,7 +53,7 @@ const PASS = 'S3cretPw77', HOST = 'http://127.0.0.1:9';
   await q.waitForFunction(() => document.querySelector('#pwDlg p') && document.querySelector('#pwDlg p').textContent.includes('غير صحيحة'), null, {timeout: 30000});
   ok(true, 'wrong password: asked again');
   await q.fill('#pwA', 'my-backup-pw'); await q.keyboard.press('Enter');
-  await q.waitForTimeout(8000);
+  await q.waitForFunction(() => (localStorage.getItem('qtv:sources') || '').includes('S3cret'), null, {timeout: 60000}).catch(() => {}); await q.waitForTimeout(1500);
   const src = await q.evaluate(() => JSON.parse(localStorage.getItem('qtv:sources') || '[]'));
   const key = await q.evaluate(() => !!localStorage.getItem('qtv:bkKey'));
   ok(src.length === 1 && src[0].pass === PASS, 'restored on the new device with the right password: IPTV account back (' + src.map(x => x.name).join() + ')');
