@@ -529,8 +529,15 @@ class GPlayerActivity : Activity() {
         runCatching { hideCtrl(); enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(r).build()) }
     }
 
+    /** The small window: closing it (✕) only stops this screen, it is not destroyed. So a stop while in (or just out
+     *  of) the small window means it was closed: the video stops and the player closes, keeping the position. */
+    private var pipOn = false
+    private var stopped = false
+    override fun onStart() { super.onStart(); stopped = false }
     override fun onPictureInPictureModeChanged(inPip: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(inPip, config)
+        if (inPip) pipOn = true
+        else ui.postDelayed({ if (stopped) closeFromPip() else pipOn = false }, 400)   // back to full screen, or closed (then onStop follows)
         gestures.visibility = if (inPip) View.GONE else View.VISIBLE
         if (inPip){ hideCtrl(); closePanel(); hideNext() } else showCtrl(false)
     }
@@ -557,7 +564,29 @@ class GPlayerActivity : Activity() {
         finish()
     }
 
-    override fun onStop() { super.onStop(); if (!isInPictureInPictureMode && ::player.isInitialized) player.pause() }
+    override fun onStop() {
+        super.onStop(); stopped = true
+        if (!::player.isInitialized) return
+        if (pipOn || isInPictureInPictureMode) closeFromPip() else player.pause()
+    }
+    private fun closeFromPip() { if (done) return; runCatching { player.pause() }; finishWithResult(false) }
+
+    /** A new video while this screen is still open (e.g. in the small window): it replaces the one playing, here.
+     *  (The screen is single-instance, so Android hands the new video to this one instead of opening another.) */
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i); setIntent(i)
+        if (!::player.isInitialized) return
+        runCatching {
+            eps = emptyList(); series = ""; readQueue()
+            if (eps.isEmpty()) return
+            val start = i.getIntExtra("gpIndex", startIndex).coerceIn(0, eps.size - 1)
+            watched.clear(); fallback = false; done = false; result = null
+            player.stop(); player.setMediaItems(eps.map { item(it) }, start, eps[start].start)
+            player.prepare(); player.playWhenReady = true
+            closePanel(); hideNext(); refreshTitles()
+            if (!isInPictureInPictureMode) showCtrl(true)
+        }.onFailure { finishWithResult(false) }
+    }
     override fun onDestroy() {
         super.onDestroy()
         ui.removeCallbacksAndMessages(null)
