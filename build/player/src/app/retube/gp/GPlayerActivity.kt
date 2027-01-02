@@ -534,6 +534,25 @@ class GPlayerActivity : Activity() {
     private var pipOn = false
     private var stopped = false
     override fun onStart() { super.onStart(); stopped = false }
+
+    /** Back after another app covered the player (an adhan app, a call…): the sound kept going but on some devices the
+     *  picture does not come back (the drawing surface was taken away, or the decoder waits for the next key frame).
+     *  Re-attach the picture and jump to the same moment so a frame shows at once. */
+    private var pausedAt = 0L
+    override fun onPause() { super.onPause(); pausedAt = android.os.SystemClock.elapsedRealtime() }
+    override fun onResume() {
+        super.onResume()
+        val away = if (pausedAt > 0) android.os.SystemClock.elapsedRealtime() - pausedAt else 0L
+        pausedAt = 0
+        if (away > 700 && ::player.isInitialized && !done) ui.postDelayed({ refreshPicture() }, 250)
+    }
+    private fun refreshPicture() = runCatching {
+        if (done || player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) return@runCatching
+        if (!surface.holder.surface.isValid) return@runCatching      // surfaceCreated will attach it
+        player.clearVideoSurface(); player.setVideoSurfaceView(surface)
+        if (player.isCurrentMediaItemSeekable && !player.isCurrentMediaItemLive) player.seekTo(player.currentPosition)
+        layoutVideo()
+    }
     override fun onPictureInPictureModeChanged(inPip: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(inPip, config)
         if (inPip) pipOn = true
